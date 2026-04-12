@@ -22,6 +22,7 @@ class ArticleDetail(BaseModel):
 
 class ClusterSummary(BaseModel):
     cluster_id: int
+    topic_label: str
     article_count: int
     sources: list[str]
     ai_summary: str | None = None
@@ -31,6 +32,7 @@ class ClusterSummary(BaseModel):
 
 class ClusterDetail(BaseModel):
     cluster_id: int
+    topic_label: str
     article_count: int
     sources: list[str]
     articles: list[ArticleDetail]

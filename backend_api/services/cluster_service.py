@@ -21,6 +21,8 @@ def list_clusters(
     page: int,
     page_size: int,
     min_articles: int,
+    min_sources: int = 1,
+    days_limit: int | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     offset = (page - 1) * page_size
     if settings.data_source == "json":
@@ -44,8 +46,8 @@ def list_clusters(
         return _pagination_meta(page, page_size, total), out
 
     assert conn is not None
-    total = cluster_repo.count_clusters(conn, min_articles)
-    rows = cluster_repo.list_clusters_page(conn, min_articles, offset, page_size)
+    total = cluster_repo.count_clusters(conn, min_articles, min_sources, days_limit)
+    rows = cluster_repo.list_clusters_page(conn, min_articles, offset, page_size, min_sources, days_limit)
     return _pagination_meta(page, page_size, total), rows
 
 

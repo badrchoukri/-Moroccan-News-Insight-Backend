@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from backend_api.routers import api_router as v1_router
 from backend_api.dependencies import get_settings
@@ -26,10 +27,8 @@ app.add_middleware(
 
 app.include_router(v1_router, prefix="/api/v1")
 
-
-@app.get("/")
-def read_root() -> FileResponse:
-    return FileResponse(_STATIC / "index.html")
+# Serve the React build's static assets (JS, CSS, images)
+app.mount("/assets", StaticFiles(directory=_STATIC / "assets"), name="assets")
 
 
 @app.get("/api")
@@ -41,3 +40,9 @@ def api_info() -> dict:
         "ui": "/",
         "scrape": "POST /api/v1/scrape/run",
     }
+
+
+# Catch-all: serve the React SPA for any non-API route
+@app.get("/{full_path:path}")
+def serve_spa(full_path: str) -> FileResponse:
+    return FileResponse(_STATIC / "index.html")

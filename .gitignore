@@ -1,9 +1,24 @@
-﻿__pycache__/
+# Python
+__pycache__/
 *.py[cod]
 *.pyo
-.env
-*.json
-*.log
 .venv/
 venv/
 .mypy_cache/
+
+# Environment
+.env
+
+# Node
+node_modules/
+frontend/app/dist/
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Data files (large JSON outputs from pipeline)
+clusters_output.json

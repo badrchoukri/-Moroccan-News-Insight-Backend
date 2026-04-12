@@ -8,20 +8,30 @@ from mysql.connector import MySQLConnection
 def count_clusters(
     conn: MySQLConnection,
     min_articles: int,
+    min_sources: int = 1,
+    days_limit: int | None = None,
 ) -> int:
     cur = conn.cursor()
-    cur.execute(
-        """
+    
+    date_filter = ""
+    params = []
+    
+    if days_limit is not None:
+        date_filter = "AND published_date >= DATE_SUB(CURDATE(), INTERVAL %s DAY)"
+        params.append(days_limit)
+        
+    params.extend([min_articles, min_sources])
+    
+    query = f"""
         SELECT COUNT(*) FROM (
             SELECT cluster_id
             FROM discovered_articles
-            WHERE cluster_id IS NOT NULL
+            WHERE cluster_id IS NOT NULL AND is_active = TRUE {date_filter}
             GROUP BY cluster_id
-            HAVING COUNT(*) >= %s
+            HAVING COUNT(*) >= %s AND COUNT(DISTINCT source) >= %s
         ) t
-        """,
-        (min_articles,),
-    )
+    """
+    cur.execute(query, tuple(params))
     row = cur.fetchone()
     cur.close()
     return int(row[0]) if row else 0
@@ -32,23 +42,35 @@ def list_clusters_page(
     min_articles: int,
     offset: int,
     limit: int,
+    min_sources: int = 1,
+    days_limit: int | None = None,
 ) -> list[dict[str, Any]]:
     cur = conn.cursor(dictionary=True)
-    cur.execute(
-        """
+    
+    date_filter = ""
+    params = []
+    
+    if days_limit is not None:
+        date_filter = "AND published_date >= DATE_SUB(CURDATE(), INTERVAL %s DAY)"
+        params.append(days_limit)
+        
+    params.extend([min_articles, min_sources, limit, offset])
+    
+    query = f"""
         SELECT
             cluster_id,
             COUNT(*) AS article_count,
-            GROUP_CONCAT(DISTINCT source ORDER BY source SEPARATOR ',') AS sources_csv
+            GROUP_CONCAT(DISTINCT source ORDER BY source SEPARATOR ',') AS sources_csv,
+            MAX(published_date) AS latest_article_date,
+            MAX(topic_label) AS topic_label
         FROM discovered_articles
-        WHERE cluster_id IS NOT NULL
+        WHERE cluster_id IS NOT NULL AND is_active = TRUE {date_filter}
         GROUP BY cluster_id
-        HAVING COUNT(*) >= %s
-        ORDER BY article_count DESC, cluster_id ASC
+        HAVING COUNT(*) >= %s AND COUNT(DISTINCT source) >= %s
+        ORDER BY latest_article_date DESC, article_count DESC, cluster_id ASC
         LIMIT %s OFFSET %s
-        """,
-        (min_articles, limit, offset),
-    )
+    """
+    cur.execute(query, tuple(params))
     rows = cur.fetchall()
     cur.close()
 
@@ -67,6 +89,7 @@ def list_clusters_page(
         out.append(
             {
                 "cluster_id": cid,
+                "topic_label": r.get("topic_label") or "Divers",
                 "article_count": int(r["article_count"]),
                 "sources": sources,
                 "ai_summary": summ["summary"] if summ else None,
@@ -105,9 +128,9 @@ def get_cluster_detail(
     cur = conn.cursor(dictionary=True)
     cur.execute(
         """
-        SELECT cluster_id, title, source, url, published_date, scraped_at, run_at, body_text
+        SELECT cluster_id, topic_label, title, source, url, published_date, scraped_at, run_at, body_text
         FROM discovered_articles
-        WHERE cluster_id = %s
+        WHERE cluster_id = %s AND is_active = TRUE
         ORDER BY published_date DESC, scraped_at DESC
         """,
         (cluster_id,),
@@ -147,6 +170,7 @@ def get_cluster_detail(
 
     detail: dict[str, Any] = {
         "cluster_id": cluster_id,
+        "topic_label": rows[0].get("topic_label") if rows else "Divers",
         "article_count": len(articles),
         "sources": sorted(sources_set),
         "articles": articles,
@@ -163,7 +187,7 @@ def get_cluster_detail(
 def cluster_exists(conn: MySQLConnection, cluster_id: int) -> bool:
     cur = conn.cursor()
     cur.execute(
-        "SELECT 1 FROM discovered_articles WHERE cluster_id = %s LIMIT 1",
+        "SELECT 1 FROM discovered_articles WHERE cluster_id = %s AND is_active = TRUE LIMIT 1",
         (cluster_id,),
     )
     ok = cur.fetchone() is not None
