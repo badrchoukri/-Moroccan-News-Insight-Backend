@@ -16,8 +16,8 @@ def list_clusters(
     conn: MySQLConnection | None = Depends(get_mysql),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
-    min_articles: int = Query(1, ge=1, description="Minimum articles per cluster (use 2 for cross-source events)"),
-    min_sources: int = Query(2, ge=1, description="Minimum distinct sources required per cluster"),
+    min_articles: int = Query(1, ge=1, description="Minimum articles per cluster"),
+    min_sources: int = Query(1, ge=1, description="Minimum distinct sources required per cluster"),
     days_limit: int | None = Query(15, description="Only show clusters with articles published in the last N days"),
 ) -> ClusterListResponse:
     meta, rows = cluster_service.list_clusters(

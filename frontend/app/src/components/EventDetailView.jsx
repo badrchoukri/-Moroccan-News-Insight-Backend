@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, ExternalLink, Calendar, Newspaper, Sparkles, Users, Loader2, AlertTriangle } from 'lucide-react';
+import { X, ExternalLink, Calendar, Newspaper, Sparkles, Users, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { getTopicColor } from '../data/mockClusters';
 import { fetchClusterDetail } from '../services/api';
+import { logClick, logRead } from '../services/api';
+import { useDwellTimer } from '../hooks/useDwellTimer';
+import { useAuth } from '../context/AuthContext';
 
 export function EventDetailView({ cluster, isOpen, onClose }) {
   const overlayRef = useRef(null);
   const contentRef = useRef(null);
+  const { incrementInteraction } = useAuth();
 
   // Full cluster detail (with articles) fetched from the API
   const [detail, setDetail] = useState(null);
   const [isFetching, setIsFetching] = useState(false);
   const [fetchError, setFetchError] = useState(null);
+
+  // Dwell timer — tracks active reading time
+  const { progressSeconds, engagementThreshold, isEngaged } = useDwellTimer(
+    cluster?.cluster_id ?? null,
+    isOpen
+  );
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -31,6 +41,11 @@ export function EventDetailView({ cluster, isOpen, onClose }) {
       setDetail(null);
       setFetchError(null);
       setIsFetching(true);
+
+      // Log a click interaction when modal opens
+      logClick(cluster.cluster_id, 'click');
+      incrementInteraction();
+
       fetchClusterDetail(cluster.cluster_id)
         .then(data => setDetail(data))
         .catch(err => setFetchError(err.message || 'Erreur lors du chargement.'))
@@ -40,6 +55,11 @@ export function EventDetailView({ cluster, isOpen, onClose }) {
 
   const handleOverlayClick = (e) => {
     if (e.target === overlayRef.current) onClose();
+  };
+
+  const handleArticleClick = (clusterId) => {
+    logClick(clusterId, 'visit_source');
+    incrementInteraction();
   };
 
   if (!cluster) return null;
@@ -53,6 +73,9 @@ export function EventDetailView({ cluster, isOpen, onClose }) {
     const date = new Date(dateString);
     return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   };
+
+  // Compute engagement progress bar width (0–100%)
+  const progressPct = Math.min((progressSeconds / engagementThreshold) * 100, 100);
 
   return (
     <div
@@ -138,6 +161,28 @@ export function EventDetailView({ cluster, isOpen, onClose }) {
                     </span>
                   </div>
                 </div>
+
+                {/* ── Engagement Indicator ── */}
+                <div className="mt-3">
+                  {isEngaged ? (
+                    <div className="flex items-center gap-2 text-xs text-emerald-400/80 animate-fade-in">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Profil mis à jour</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-0.5 bg-white/5 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-ai/50 rounded-full transition-all duration-500"
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-white/20 whitespace-nowrap">
+                        Lecture en cours…
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Sources Tags */}
@@ -167,6 +212,7 @@ export function EventDetailView({ cluster, isOpen, onClose }) {
                       href={article.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => handleArticleClick(data.cluster_id)}
                       className="group block p-4 rounded-xl bg-white/[0.03] border border-white/5 hover:bg-white/[0.06] hover:border-white/10 transition-all"
                     >
                       <div className="flex items-start justify-between gap-4">

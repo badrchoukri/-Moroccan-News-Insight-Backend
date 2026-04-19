@@ -6,8 +6,10 @@ export function ClusterCard({ cluster, index, onClick }) {
   const [isHovered, setIsHovered] = useState(false);
   const topicColor = getTopicColor(cluster.topic_label);
 
-  const displaySources = cluster.sources.slice(0, 4);
-  const remainingSources = cluster.sources.length - 4;
+  // Defensive fallbacks — the recommendation API may omit these fields
+  const sources = Array.isArray(cluster.sources) ? cluster.sources : [];
+  const displaySources = sources.slice(0, 4);
+  const remainingSources = Math.max(0, sources.length - 4);
 
   return (
     <div
@@ -39,8 +41,8 @@ export function ClusterCard({ cluster, index, onClick }) {
             </div>
             <span className="text-xs text-ai font-medium uppercase tracking-wider">Résumé IA</span>
           </div>
-          <p className="text-white/70 leading-relaxed line-clamp-3">
-            {cluster.ai_summary}
+          <p className={`leading-relaxed line-clamp-3 ${cluster.ai_summary ? 'text-white/70' : 'text-white/40 italic'}`}>
+            {cluster.ai_summary || "Résumé en cours de rédaction par l'IA..."}
           </p>
         </div>
 

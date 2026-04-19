@@ -1,8 +1,31 @@
 """Cluster aggregates from MySQL (`discovered_articles`, `cluster_summaries`)."""
 
 from typing import Any
+import re
 
 from mysql.connector import MySQLConnection
+
+def _map_topic_label(raw_label: str | None) -> str:
+    if not raw_label or str(raw_label).strip() == "" or "misc" in str(raw_label).lower():
+        return "Divers"
+    
+    label = str(raw_label).lower()
+    
+    # Heuristics for Moroccan context
+    if any(k in label for k in ["gouvernement", "ministre", "roi", "élections", "lections", "parlement", "marocain", "diplomatie", "lgislatives", "souverain", "politique", "parti"]):
+        return "Politique"
+    elif any(k in label for k in ["dirham", "bourse", "croissance", "inflation", "banque", "économie", "entreprise", "investissement", "finance", "marché", "paiement", "cash"]):
+        return "Économie"
+    elif any(k in label for k in ["match", "équipe", "football", "coupe", "entraîneur", "championnat", "sport", "arbitres", "fifa", "caf"]):
+        return "Sport"
+    elif any(k in label for k in ["police", "drogue", "accident", "fraude", "tribunal", "santé", "grève", "syndicat", "société", "justice", "meurtre", "éducation", "jeunes"]):
+        return "Société"
+    elif any(k in label for k in ["israël", "gaza", "palestine", "france", "poutine", "états", "espagne", "guerre", "monde", "international"]):
+        return "Monde"
+    elif any(k in label for k in ["technologie", "ia", "intelligence", "données", "internet", "numérique"]):
+        return "Technologie"
+        
+    return "Divers"
 
 
 def count_clusters(
@@ -89,7 +112,7 @@ def list_clusters_page(
         out.append(
             {
                 "cluster_id": cid,
-                "topic_label": r.get("topic_label") or "Divers",
+                "topic_label": _map_topic_label(r.get("topic_label")),
                 "article_count": int(r["article_count"]),
                 "sources": sources,
                 "ai_summary": summ["summary"] if summ else None,
@@ -170,7 +193,7 @@ def get_cluster_detail(
 
     detail: dict[str, Any] = {
         "cluster_id": cluster_id,
-        "topic_label": rows[0].get("topic_label") if rows else "Divers",
+        "topic_label": _map_topic_label(rows[0].get("topic_label")) if rows else "Divers",
         "article_count": len(articles),
         "sources": sorted(sources_set),
         "articles": articles,

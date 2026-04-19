@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Menu, X, Sparkles } from 'lucide-react';
+import { Menu, X, Sparkles, UserCircle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const navLinks = [
   { label: 'Dashboard', href: '#clusters' },
@@ -11,6 +12,8 @@ const navLinks = [
 export function Navigation() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { interactionCount, getColdStartLabel } = useAuth();
+  const { isPersonalized } = getColdStartLabel('cold_start');
 
   useEffect(() => {
     const handleScroll = () => {
@@ -54,12 +57,19 @@ export function Navigation() {
             ))}
           </div>
 
-          {/* CTA Button */}
+          {/* Auth Status */}
           <div className="hidden md:block">
-            <button className="btn-primary text-sm flex items-center gap-2">
-              <Sparkles className="w-4 h-4" />
-              Accès anticipé
-            </button>
+            {isPersonalized || interactionCount >= 6 ? (
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-ai/10 border border-ai/20 rounded-full">
+                <Sparkles className="w-3.5 h-3.5 text-ai" />
+                <span className="text-xs text-ai font-medium">Feed personnalisé</span>
+              </div>
+            ) : (
+              <button className="btn-primary text-sm flex items-center gap-2">
+                <UserCircle className="w-4 h-4" />
+                Se connecter
+              </button>
+            )}
           </div>
 
           {/* Mobile Menu Button */}

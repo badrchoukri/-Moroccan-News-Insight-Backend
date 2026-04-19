@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
     cors_origins: str = Field(default="*", validation_alias="CORS_ORIGINS")
 
+    jwt_secret: str = Field(default="change-me-in-production", validation_alias="JWT_SECRET")
+    jwt_expiration_hours: int = Field(default=24, validation_alias="JWT_EXPIRATION_HOURS")
+
     data_source: Literal["mysql", "json"] = Field(
         default="mysql",
         validation_alias="DATA_SOURCE",
