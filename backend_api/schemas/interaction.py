@@ -9,6 +9,7 @@ class EventType(str, Enum):
     click = "click"
     read_summary = "read_summary"
     visit_source = "visit_source"
+    bookmark = "bookmark"
     like = "like"
     dislike = "dislike"
 
@@ -17,7 +18,7 @@ class ClickRequest(BaseModel):
     cluster_id: int
     event_type: EventType = Field(
         ...,
-        description="One of: click, visit_source, like, dislike",
+        description="One of: click, visit_source, bookmark, like, dislike",
     )
 
 

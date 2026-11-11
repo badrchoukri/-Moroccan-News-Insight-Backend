@@ -10,6 +10,22 @@ from backend_api.services import cluster_service
 router = APIRouter(prefix="/clusters", tags=["clusters"])
 
 
+@router.get("/topics", response_model=list[str])
+def list_topics() -> list[str]:
+    """Return available categories/topics for mobile filters."""
+    return [
+        "Tous",
+        "Politique",
+        "Sport",
+        "Economie",
+        "Faits Divers",
+        "Culture",
+        "International",
+        "Santé",
+        "Technologie",
+    ]
+
+
 @router.get("", response_model=ClusterListResponse)
 def list_clusters(
     settings: Settings = Depends(get_settings),
@@ -19,9 +35,10 @@ def list_clusters(
     min_articles: int = Query(1, ge=1, description="Minimum articles per cluster"),
     min_sources: int = Query(1, ge=1, description="Minimum distinct sources required per cluster"),
     days_limit: int | None = Query(15, description="Only show clusters with articles published in the last N days"),
+    topic: str | None = Query(None, description="Filter by topic label (partial match, e.g. 'Sport')"),
 ) -> ClusterListResponse:
     meta, rows = cluster_service.list_clusters(
-        settings, conn, page, page_size, min_articles, min_sources, days_limit
+        settings, conn, page, page_size, min_articles, min_sources, days_limit, topic
     )
     return ClusterListResponse(
         meta=PaginationMeta(**meta),
@@ -39,3 +56,14 @@ def get_cluster(
     if not row:
         raise HTTPException(status_code=404, detail="Cluster not found")
     return ClusterDetail(**row)
+
+
+@router.post("/cache/invalidate")
+def invalidate_cache() -> dict:
+    """Flush the in-memory cluster list cache immediately.
+
+    Call this after running the pipeline so the frontend sees fresh clusters
+    without waiting for the 3-minute TTL to expire.
+    """
+    cluster_service.invalidate_cluster_cache()
+    return {"status": "ok", "message": "Cluster cache cleared"}

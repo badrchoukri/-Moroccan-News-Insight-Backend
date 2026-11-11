@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from mysql.connector import MySQLConnection
 
-from backend_api.dependencies import get_mysql
+from backend_api.dependencies import get_mysql, get_current_user
 from backend_api.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserInfo
 from backend_api.services.auth_service import (
     hash_password,
@@ -49,3 +49,9 @@ def login(
 
     token = create_access_token(user["id"], user["email"])
     return TokenResponse(access_token=token)
+
+
+@router.get("/me", response_model=UserInfo)
+def get_me(user: dict = Depends(get_current_user)) -> UserInfo:
+    """Get profile of current authenticated user (for mobile session restore)."""
+    return UserInfo(id=user["id"], email=user["email"])

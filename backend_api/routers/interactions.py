@@ -1,11 +1,15 @@
 """Interaction tracking router — click, read, tracking reset."""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from mysql.connector import MySQLConnection
 
 from backend_api.dependencies import get_mysql, get_current_user
 from backend_api.schemas.interaction import ClickRequest, ReadRequest, VisibilityRequest
 from backend_api.repositories import interaction_repo
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/interactions", tags=["interactions"])
 

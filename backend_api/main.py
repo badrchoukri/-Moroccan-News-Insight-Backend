@@ -11,15 +11,13 @@ from backend_api.dependencies import get_settings, get_mysql
 from backend_api.repositories.base import mysql_connection
 from backend_api.repositories import user_repo
 
-# Configure recommender debug logging
 logging.basicConfig(level=logging.INFO)
-logging.getLogger("recommender").setLevel(logging.DEBUG)
 
 _STATIC = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(
     title="Moroccan News Discovery API",
-    description="Backend API + web UI to run the discovery scraper and view results.",
+    description="Backend API + web UI to view Moroccan news clusters.",
     version="1.0.0",
 )
 
@@ -36,8 +34,8 @@ app.include_router(v1_router, prefix="/api/v1")
 
 
 @app.on_event("startup")
-def _create_recommendation_tables() -> None:
-    """Ensure users and user_interactions tables exist on startup."""
+def _create_database_tables() -> None:
+    """Ensure database tables exist on startup."""
     try:
         with mysql_connection(
             _settings.db_host,
@@ -47,13 +45,9 @@ def _create_recommendation_tables() -> None:
             _settings.db_name,
         ) as conn:
             user_repo.ensure_tables(conn)
-            logging.info("[startup] users + user_interactions tables ready.")
+            logging.info("[startup] Database tables verified.")
     except Exception as exc:
-        logging.warning(f"[startup] Could not create recommendation tables: {exc}")
-
-
-# Serve the React build's static assets (JS, CSS, images)
-app.mount("/assets", StaticFiles(directory=_STATIC / "assets"), name="assets")
+        logging.warning(f"[startup] Could not verify database tables: {exc}")
 
 
 @app.get("/api")
@@ -62,12 +56,4 @@ def api_info() -> dict:
         "message": "Moroccan News Discovery API",
         "status": "online",
         "docs": "/docs",
-        "ui": "/",
-        "scrape": "POST /api/v1/scrape/run",
     }
-
-
-# Catch-all: serve the React SPA for any non-API route
-@app.get("/{full_path:path}")
-def serve_spa(full_path: str) -> FileResponse:
-    return FileResponse(_STATIC / "index.html")
